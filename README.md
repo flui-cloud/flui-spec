@@ -20,7 +20,7 @@ This repository contains:
   published to npm as [`@flui-cloud/spec`](https://www.npmjs.com/package/@flui-cloud/spec)
 - Example manifests (under [`examples/`](./examples))
 
-The [`flui.api`](https://github.com/flui-cloud/flui.api) reference
+The [`flui-core`](https://github.com/flui-cloud/flui-core) reference
 implementation consumes this library; the spec itself is intentionally free
 of any runtime dependency on it.
 
