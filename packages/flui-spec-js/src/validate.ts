@@ -194,17 +194,19 @@ function mapEnvWarnings(env: MapEnv, notApplied: string): FluiValidationWarning[
   });
 }
 
+function runApplicationSemanticChecks(
+  manifest: ApplicationManifest,
+): FluiValidationError[] {
+  return [...buildDeliveryErrors(manifest), ...replicatedVolumeErrors(manifest)];
+}
+
 /**
- * The one thing a manifest may declare that is refused rather than warned about.
- *
  * A build argument is baked into the image, so it is invariant across environments by
  * construction; under `deploy.env` it would look like a runtime value that can vary per
  * environment, and nothing in this block could make that true. Warning about it would let a
  * caller believe a value reached the build when it never did.
  */
-function runApplicationSemanticChecks(
-  manifest: ApplicationManifest,
-): FluiValidationError[] {
+function buildDeliveryErrors(manifest: ApplicationManifest): FluiValidationError[] {
   const env = manifest.deploy?.env;
   if (!env || Array.isArray(env)) return [];
   return Object.entries(env).flatMap(([name, entry]) =>
@@ -215,6 +217,43 @@ function runApplicationSemanticChecks(
         }]
       : [],
   );
+}
+
+/**
+ * A replicated volume is attached to one server at a time, and the application moves to the
+ * other copy only when every volume it mounts can follow it. Both rules are about the manifest
+ * alone, so they are refused here rather than at deploy time.
+ */
+function replicatedVolumeErrors(manifest: ApplicationManifest): FluiValidationError[] {
+  const volumes = manifest.deploy?.volumes ?? [];
+  if (!volumes.some((v) => v.replicated === true)) return [];
+
+  const errors: FluiValidationError[] = volumes.flatMap((v, i) =>
+    v.replicated === true
+      ? []
+      : [{
+          path: `/deploy/volumes/${i}/replicated`,
+          message: `volume "${v.name}" is not replicated while another volume of the application is. The application moves to the second copy only when every volume can follow it, so mark every volume replicated: true, or none.`,
+        }],
+  );
+
+  const scalingError = (path: string, scaling?: { min?: number; max?: number }) => {
+    if (!scaling) return [];
+    let key: 'max' | 'min' | null = null;
+    if ((scaling.max ?? 1) > 1) key = 'max';
+    else if ((scaling.min ?? 1) > 1) key = 'min';
+    return key
+      ? [{
+          path: `${path}/${key}`,
+          message: `a replicated volume is attached to one server at a time, so the application runs one copy: scaling.${key} must be 1. Remove the scaling range, or the replicated volume.`,
+        }]
+      : [];
+  };
+  errors.push(...scalingError('/deploy/scaling', manifest.deploy?.scaling));
+  for (const [name, profile] of Object.entries(manifest.environments ?? {})) {
+    errors.push(...scalingError(`/environments/${name}/deploy/scaling`, profile.deploy?.scaling));
+  }
+  return errors;
 }
 
 function runCatalogSemanticChecks(

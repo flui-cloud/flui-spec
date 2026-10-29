@@ -282,6 +282,51 @@ describe('validate(Application) — broad spec + planned warnings', () => {
   });
 });
 
+describe('validate(Application) — replicated volumes', () => {
+  const withVolumes = (...lines: string[]) => `${VALID}\n  volumes:\n${lines.join('\n')}`;
+  const data = '    - name: data\n      mountPath: /data\n      replicated: true';
+  const uploads = '    - name: uploads\n      mountPath: /uploads';
+
+  it('accepts a replicated volume', () => {
+    const r = validate(parseYaml(withVolumes(data)));
+    expect(r.errors).toEqual([]);
+    expect(r.valid).toBe(true);
+  });
+
+  it('accepts a fixed single copy beside a replicated volume', () => {
+    const r = validate(parseYaml(`${withVolumes(data)}\n  scaling:\n    min: 1\n    max: 1`));
+    expect(r.valid).toBe(true);
+  });
+
+  it('refuses a volume left on one server beside a replicated one', () => {
+    const r = validate(parseYaml(withVolumes(data, uploads)));
+    expect(r.valid).toBe(false);
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0].path).toBe('/deploy/volumes/1/replicated');
+    expect(r.errors[0].message).toContain('volume "uploads" is not replicated');
+  });
+
+  it('refuses more than one copy of the application', () => {
+    const r = validate(parseYaml(`${withVolumes(data)}\n  scaling:\n    min: 1\n    max: 3`));
+    expect(r.valid).toBe(false);
+    expect(r.errors[0].path).toBe('/deploy/scaling/max');
+    expect(r.errors[0].message).toContain('scaling.max must be 1');
+  });
+
+  it('refuses an environment that scales the application out', () => {
+    const r = validate(
+      parseYaml(`${withVolumes(data)}\nenvironments:\n  production:\n    deploy:\n      scaling:\n        min: 2`),
+    );
+    expect(r.valid).toBe(false);
+    expect(r.errors[0].path).toBe('/environments/production/deploy/scaling/min');
+  });
+
+  it('leaves volumes without replicas alone', () => {
+    const r = validate(parseYaml(`${withVolumes(uploads)}\n  scaling:\n    min: 1\n    max: 3`));
+    expect(r.valid).toBe(true);
+  });
+});
+
 describe('validate — top-level guards', () => {
   it('rejects null', () => {
     const r = validate(null);

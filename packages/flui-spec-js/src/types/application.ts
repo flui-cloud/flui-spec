@@ -77,6 +77,11 @@ export interface ApplicationManifestVolume {
   name: string;
   mountPath: string;
   size?: string;
+  /**
+   * A second copy in another location of the cluster, written at the same time. All of an
+   * application's volumes are replicated or none, and the application runs one copy at a time.
+   */
+  replicated?: boolean;
 }
 
 export interface ApplicationManifestFile {

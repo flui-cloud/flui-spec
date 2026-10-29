@@ -4,6 +4,23 @@ All notable changes to the Flui Spec are documented here. The format is based
 on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-10-29
+
+A volume can keep a second copy on another server.
+
+### Added
+
+- **`deploy.volumes[].replicated`**. With `true`, the volume keeps a second
+  copy in another location of the cluster, written at the same time as the
+  first, and the application starts again on that copy with its data when its
+  server or its location is lost. The cluster must be highly available across
+  three locations and have replicated volumes enabled.
+  Two rules are refused rather than warned about, because a replicated volume
+  is attached to one server at a time: every volume of the application is
+  replicated or none is, and `deploy.scaling` (also per environment) keeps
+  `min` and `max` at 1. The field is read when the volume is created; setting
+  it on a volume that exists does not move its data.
+
 ## [0.11.0] - 2026-09-26
 
 `deploy.scaling` is applied, and framework detection is on its way out.
