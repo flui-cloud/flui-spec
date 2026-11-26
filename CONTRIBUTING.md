@@ -48,7 +48,8 @@ result.
 
 Open a PR with:
 
-- The schema change in `schemas/`.
+- The schema change in `packages/flui-spec-js/schemas/`, copied unchanged to
+  `schemas/` (a test fails when the two differ).
 - The corresponding TypeScript types under
   `packages/flui-spec-js/src/types/`.
 - An updated example demonstrating the new field, if it is user-facing.
